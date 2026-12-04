@@ -230,16 +230,44 @@ void PolicyKitListener::exAuthStatus(int statusCode, int authFlags,
 }
 
 void PolicyKitListener::exAuthInfo(bool isMfa, QList<int> &authTypes) {
-    Q_UNUSED(authTypes)
-    qDebug() << "exAuthInfo: " << isMfa;
+    qDebug() << "exAuthInfo: " << isMfa << "authTypes:" << authTypes;
     m_exAuth = true;
     m_isMfa = isMfa;
 
 #ifdef USE_DEEPIN_POLKIT
     if (!isMfa) {
-        m_session.data()->authCtrl(AUTH_START, -1);
+        // Filter out face authentication when camera is unavailable
+        // AT_Password = 1, AT_Face = 4
+        const int AT_Face = 4;
+        QList<int> effectiveTypes = authTypes;
+        if (!isCameraAvailable()) {
+            effectiveTypes.removeAll(AT_Face);
+            qDebug() << "Camera unavailable, filtered out AT_Face from authTypes";
+        }
+
+        int authFlags = 0;
+        for (int type : effectiveTypes) {
+            authFlags |= type;
+        }
+
+        // Fallback to password authentication if no types remain
+        if (authFlags == 0) {
+            authFlags = 1; // AT_Password
+            qDebug() << "No auth types remain after filtering, fallback to AT_Password";
+        }
+
+        qDebug() << "authCtrl AUTH_START with authFlags:" << authFlags;
+        m_session.data()->authCtrl(AUTH_START, authFlags);
     }
 #endif
+}
+
+bool PolicyKitListener::isCameraAvailable()
+{
+    QDir devDir(QStringLiteral("/dev"));
+    devDir.setNameFilters({QStringLiteral("video*")});
+    devDir.setFilter(QDir::System);
+    return !devDir.entryList().isEmpty();
 }
 
 void PolicyKitListener::dialogAccepted()

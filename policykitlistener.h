@@ -7,6 +7,7 @@
 
 #include <QPointer>
 #include <QHash>
+#include <QDir>
 
 #include <polkit-qt6-1/PolkitQt1/Agent/Listener>
 #include <polkit-qt6-1/PolkitQt1/Details>
@@ -56,6 +57,7 @@ private slots:
 
 private:
     void initDialog(const QString &actionId);
+    static bool isCameraAvailable();
 
 private:
     QPointer<AuthDialog> m_dialog;
